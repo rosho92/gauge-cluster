@@ -10,32 +10,32 @@ struct PopoverView: View {
     /// content's ideal size, and a bare ScrollView's ideal height is ~0, so we
     /// size the scroll area explicitly: content height, capped to the screen.
     @State private var contentHeight: CGFloat = 600
+    @AppStorage("history.range") private var range: HistoryRange = .fiveMinutes
 
     var body: some View {
         let s = sampler.latest
         VStack(spacing: 0) {
             header
-            rule
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    cpu(s); rule
-                    gpu(s); rule
-                    memory(s); rule
-                    disk(s); rule
-                    sensors(s); rule
+                VStack(alignment: .leading, spacing: 10) {
+                    cpu(s)
+                    gpu(s)
+                    memory(s)
+                    disk(s)
+                    sensors(s)
                     network(s)
-                    if s.battery != nil { rule; battery(s) }
+                    if s.battery != nil { battery(s) }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 4)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollIndicators(.never)
             .frame(height: min(contentHeight, maxScrollHeight))
-            rule
             footer
         }
-        .frame(width: 340)
-        .background(Theme.panel)
+        .frame(width: 360)
+        .background(Theme.background)
         .foregroundStyle(Theme.ink)
         .preferredColorScheme(.dark)
     }
@@ -47,26 +47,35 @@ struct PopoverView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Capsule().fill(Theme.accent).frame(width: 3, height: 14)
-            Text("Gauge Cluster").gaugeLabel(11, color: Theme.ink)
+            Image(systemName: "gauge.with.dots.needle.67percent")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.accentGradient)
+            Text("Gauge Cluster").font(Theme.heading(16)).foregroundStyle(Theme.ink)
             Spacer()
+            // History range for the CPU / GPU / RAM graphs.
+            HStack(spacing: 4) {
+                ForEach(HistoryRange.allCases) { r in
+                    Button(r.rawValue) { range = r }
+                        .buttonStyle(OutlineButtonStyle(active: range == r))
+                }
+            }
             let state = sampler.latest.thermal?.state
             // Warning-lamp style: dim when nominal, lit when the system is throttling.
             HStack(spacing: 5) {
                 Circle().fill(thermalColor(state)).frame(width: 6, height: 6)
                     .shadow(color: thermalColor(state).opacity(state == .serious || state == .critical ? 0.8 : 0), radius: 4)
-                Text(thermalLabel(state)).gaugeLabel(8)
+                    .help("Thermal state: \(thermalLabel(state))")
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
     }
 
     private func thermalColor(_ state: ProcessInfo.ThermalState?) -> Color {
         switch state {
         case .critical: Theme.redline
         case .serious: Theme.caution
-        case .fair: Theme.inkDim
-        default: Theme.inkFaint
+        case .fair: Theme.caution.opacity(0.6)
+        default: Theme.accent
         }
     }
 
@@ -83,6 +92,7 @@ struct PopoverView: View {
                     if let p = s.cpu?.performance { KV("P-cores", Format.percent(p), swatch: Palette.performance) }
                 }
             }
+            TimeChart(points: sampler.cpuHistory.points(range), range: range).frame(height: 70)
             if let c = s.cpu {
                 CoreBars(values: c.perCore, efficiencyCount: c.efficiencyCoreCount).frame(height: 30)
             }
@@ -92,8 +102,6 @@ struct PopoverView: View {
                     if let t = s.thermal?.cpuTempC { KV("Temperature", Format.temp(t)) }
                     KV("Uptime", Format.duration(c.uptime))
                 }
-                SubHeader("Usage history")
-                HistoryChart(values: Array(sampler.cpuHistory)).frame(height: 56)
                 SubHeader("Details")
                 VStack(spacing: 3) {
                     KV("System", Format.percent(c.system), swatch: Theme.accent)
@@ -104,7 +112,7 @@ struct PopoverView: View {
                 HStack {
                     ForEach(0..<min(3, c.loadAverage.count), id: \.self) { i in
                         VStack {
-                            Text(["1 min", "5 min", "15 min"][i]).gaugeLabel(8)
+                            Text(["1 min", "5 min", "15 min"][i]).gaugeLabel(10)
                             Text(String(format: "%.2f", c.loadAverage[i])).font(Theme.readout(17)).foregroundStyle(Theme.ink)
                         }
                         .frame(maxWidth: .infinity)
@@ -135,8 +143,6 @@ struct PopoverView: View {
                     KV("Model", g.name)
                     if let m = g.memoryUsed { KV("Memory in use", Format.bytes(m)) }
                 }
-                SubHeader("Usage history")
-                HistoryChart(values: Array(sampler.gpuHistory)).frame(height: 48)
                 // TODO: ANE utilization and per-process GPU time (IOReport / AGXDeviceUserClient).
             }
         }
@@ -168,8 +174,6 @@ struct PopoverView: View {
                     KV("Free", Format.bytes(m.free), swatch: Theme.inkFaint)
                     KV("Total", Format.bytes(m.total))
                 }
-                SubHeader("Usage history")
-                HistoryChart(values: Array(sampler.memHistory)).frame(height: 48)
                 SubHeader("Top processes")
                 ProcessTable(rows: s.processes.byMemory) { Format.bytes($0.residentBytes) }
             }
@@ -226,7 +230,7 @@ struct PopoverView: View {
                 ForEach(s.thermal?.fans ?? []) { f in KV("Fan \(f.id + 1)", "\(Int(f.rpm)) rpm") }
                 if let w = s.thermal?.systemWatts { KV("System power", String(format: "%.1f W", w)) }
                 if s.sensors.isEmpty && s.thermal?.cpuTempC == nil {
-                    Text("No SMC sensors available").gaugeLabel(8)
+                    Text("No SMC sensors available").gaugeLabel(11, color: Theme.inkFaint)
                 }
             }
         } detail: {
@@ -257,7 +261,7 @@ struct PopoverView: View {
                 }
                 KV("Local IP", n.localIP ?? "–")
             } else {
-                Text("Sampling").gaugeLabel(8)
+                Text("Sampling…").gaugeLabel(11, color: Theme.inkFaint)
             }
         } detail: {
             if let n = s.network {
@@ -303,11 +307,15 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            SettingsLink { Text("Settings").gaugeLabel(8) }
+            Text("Gauge Cluster").gaugeLabel(12, color: Theme.inkFaint)
             Spacer()
-            Button { NSApp.terminate(nil) } label: { Text("Quit").gaugeLabel(8) }
+            Button { NSApp.terminate(nil) } label: { Text("Quit").gaugeLabel(12) }
+                .buttonStyle(.plain)
+            SettingsLink {
+                Image(systemName: "gearshape.fill").font(.system(size: 14)).foregroundStyle(Theme.accent)
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, 16).padding(.vertical, 10)
     }
 

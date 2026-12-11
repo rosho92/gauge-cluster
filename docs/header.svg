@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-label="Gauge Cluster: every vital sign of your Mac, one click away.">
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A2133"/><stop offset="1" stop-color="#083D42"/></linearGradient><linearGradient id="t" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#3DE0B3"/><stop offset="1" stop-color="#5CB3FA"/></linearGradient></defs>
+<rect width="1280" height="400" rx="28" fill="url(#b)"/>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<path d="M893.3 331.7L908.9 316.1" stroke="#fff" stroke-opacity="0.9" stroke-width="5" stroke-linecap="round"/>
+<path d="M880.4 317.2L889.1 310.3" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M869.3 301.2L878.7 295.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M860.2 284.1L870.1 279.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M853.1 266.0L863.5 262.6" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M848.2 247.2L869.7 242.9" stroke="#fff" stroke-opacity="0.9" stroke-width="5" stroke-linecap="round"/>
+<path d="M845.5 227.9L856.5 227.1" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M845.1 208.5L856.1 209.0" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M847.0 189.2L857.9 190.9" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M851.2 170.2L861.8 173.2" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M857.6 151.9L877.9 160.3" stroke="#fff" stroke-opacity="0.9" stroke-width="5" stroke-linecap="round"/>
+<path d="M866.0 134.4L875.6 139.8" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M876.5 118.0L885.4 124.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M888.8 103.0L896.9 110.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M902.8 89.5L910.0 97.9" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M918.3 77.8L930.6 96.1" stroke="#fff" stroke-opacity="0.9" stroke-width="5" stroke-linecap="round"/>
+<path d="M935.1 68.0L940.1 77.8" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M952.9 60.2L956.7 70.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M971.5 54.6L974.0 65.3" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M990.6 51.1L991.9 62.1" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1010.0 50.0L1010.0 72.0" stroke="#fff" stroke-opacity="0.9" stroke-width="5" stroke-linecap="round"/>
+<path d="M1029.4 51.1L1028.1 62.1" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1048.5 54.6L1046.0 65.3" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1067.1 60.2L1063.3 70.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1084.9 68.0L1079.9 77.8" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1101.7 77.8L1089.4 96.1" stroke="#fff" stroke-opacity="0.9" stroke-width="5" stroke-linecap="round"/>
+<path d="M1117.2 89.5L1110.0 97.9" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1131.2 103.0L1123.1 110.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1143.5 118.0L1134.6 124.5" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1154.0 134.4L1144.4 139.8" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1162.4 151.9L1142.1 160.3" stroke="#fff" stroke-opacity="0.9" stroke-width="5" stroke-linecap="round"/>
+<path d="M1168.8 170.2L1158.2 173.2" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1173.0 189.2L1162.1 190.9" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1174.9 208.5L1163.9 209.0" stroke="#fff" stroke-opacity="0.4" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1174.5 227.9L1163.5 227.1" stroke="#FA736B" stroke-opacity="0.95" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1171.8 247.2L1150.3 242.9" stroke="#FA736B" stroke-opacity="0.95" stroke-width="5" stroke-linecap="round"/>
+<path d="M1166.9 266.0L1156.5 262.6" stroke="#FA736B" stroke-opacity="0.95" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1159.8 284.1L1149.9 279.5" stroke="#FA736B" stroke-opacity="0.95" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1150.7 301.2L1141.3 295.5" stroke="#FA736B" stroke-opacity="0.95" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1139.6 317.2L1130.9 310.3" stroke="#FA736B" stroke-opacity="0.95" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1126.7 331.7L1111.1 316.1" stroke="#FA736B" stroke-opacity="0.95" stroke-width="5" stroke-linecap="round"/>
+<path d="M919.5 305.5A128 128 0 1 1 1100.5 305.5" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="12" stroke-linecap="round"/>
+<path d="M1137.6 225.0A128 128 0 0 1 1100.5 305.5" fill="none" stroke="#FA736B" stroke-opacity="0.45" stroke-width="12" stroke-linecap="round"/>
+<path d="M919.5 305.5A128 128 0 1 1 1106.0 130.4" fill="none" stroke="url(#t)" stroke-width="12" stroke-linecap="round"/>
+<path d="M1010 215L1113.5 123.7" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<circle cx="1010" cy="215" r="14" fill="#fff"/><circle cx="1010" cy="215" r="6" fill="#0A2133"/>
+<text x="1010" y="310" text-anchor="middle" font-size="44" font-weight="700" fill="#fff" fill-opacity=".92">68%</text>
+<text x="1010" y="340" text-anchor="middle" font-size="18" font-weight="500" fill="#fff" fill-opacity=".55">CPU</text>
+<text x="80" y="190" font-size="96" font-weight="800" letter-spacing="-3" fill="url(#t)">Gauge Cluster</text>
+<text x="84" y="252" font-size="34" font-weight="500" fill="#fff" fill-opacity=".92">Every vital sign of your Mac,</text>
+<text x="84" y="296" font-size="34" font-weight="500" fill="#fff" fill-opacity=".92">one click away.</text></g></svg>

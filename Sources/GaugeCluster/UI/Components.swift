@@ -2,8 +2,8 @@ import SwiftUI
 import AppKit
 
 enum Palette {
-    static let efficiency = Theme.cool        // E-cores
-    static let performance = Theme.accent     // P-cores
+    static let efficiency = Theme.cool        // E-cores: sky
+    static let performance = Theme.accent     // P-cores: mint
     static let read = Theme.cool
     static let write = Theme.accent
 }
@@ -53,7 +53,8 @@ struct Tachometer: View {
             // Value sweep and needle are plain shapes so they animate smoothly.
             Circle()
                 .trim(from: 0, to: f * sweep / 360)
-                .stroke(Theme.load(f), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(f >= Theme.redlineStart ? AnyShapeStyle(Theme.redline) : AnyShapeStyle(Theme.accentGradient),
+                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                 .rotationEffect(.degrees(start))
                 .padding(11)
             Capsule()
@@ -65,9 +66,9 @@ struct Tachometer: View {
 
             VStack(spacing: 0) {
                 Text(label ?? fraction.map(Format.percent) ?? "–")
-                    .font(Theme.readout(size * 0.2))
+                    .font(Theme.readout(size * 0.21))
                     .foregroundStyle(Theme.ink)
-                if let caption { Text(caption).gaugeLabel(7) }
+                if let caption { Text(caption).gaugeLabel(8) }
             }
             .offset(y: size * 0.3)
         }
@@ -89,11 +90,11 @@ struct KV: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let swatch { Capsule().fill(swatch).frame(width: 2, height: 10) }
-            Text(label).gaugeLabel()
+            if let swatch { Circle().fill(swatch).frame(width: 7, height: 7) }
+            Text(label).gaugeLabel(12)
             Spacer(minLength: 8)
             Text(value)
-                .font(Theme.mono(12))
+                .font(Theme.mono(12.5))
                 .foregroundStyle(valueColor ?? Theme.ink)
                 .lineLimit(1)
         }
@@ -106,7 +107,7 @@ struct SubHeader: View {
     init(_ title: String) { self.title = title }
     var body: some View {
         HStack(spacing: 8) {
-            Text(title).gaugeLabel(8, color: Theme.inkFaint).fixedSize()
+            Text(title).gaugeLabel(10, color: Theme.inkFaint).fixedSize()
             Rectangle().fill(Theme.hairline).frame(height: 1)
         }
         .padding(.top, 8)
@@ -136,10 +137,10 @@ struct ModuleSection<Summary: View, Detail: View>: View {
                 withAnimation(.snappy(duration: 0.22)) { expanded.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    Text(title).gaugeLabel(10, color: Theme.ink)
+                    Text(title).font(Theme.heading()).foregroundStyle(Theme.ink)
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                         .foregroundStyle(expanded ? Theme.accent : Theme.inkFaint)
                 }
@@ -153,7 +154,7 @@ struct ModuleSection<Summary: View, Detail: View>: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.vertical, 12)
+        .card()
     }
 }
 
@@ -172,7 +173,7 @@ struct MirroredSparkline: View {
             Sparkline(values: down, maxValue: peak, tint: downColor).scaleEffect(y: -1)
         }
         .padding(4)
-        .background(Theme.well, in: RoundedRectangle(cornerRadius: 4))
+        .background(Theme.well, in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -204,18 +205,20 @@ struct CoreBars: View {
 struct ProcessTable: View {
     let rows: [ProcessUsage]
     let value: (ProcessUsage) -> String
+    /// Optional amber/coral for hot rows, like Sweeply's Busiest Apps.
+    var highlight: ((ProcessUsage) -> Color?)? = nil
 
     var body: some View {
         VStack(spacing: 5) {
             if rows.isEmpty {
-                Text("Sampling").gaugeLabel(8, color: Theme.inkFaint)
+                Text("Sampling…").gaugeLabel(10, color: Theme.inkFaint)
             }
             ForEach(rows) { p in
                 HStack(spacing: 8) {
                     AppIcon(pid: p.pid).frame(width: 14, height: 14)
-                    Text(p.name).font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(p.name).font(.system(size: 12.5)).foregroundStyle(Theme.ink).lineLimit(1)
                     Spacer()
-                    Text(value(p)).font(Theme.mono(12)).foregroundStyle(Theme.inkDim)
+                    Text(value(p)).font(Theme.mono(12.5)).foregroundStyle(highlight?(p) ?? Theme.inkDim)
                 }
             }
         }
