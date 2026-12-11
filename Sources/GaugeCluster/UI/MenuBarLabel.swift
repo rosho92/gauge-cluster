@@ -27,9 +27,9 @@ struct MenuBarLabel: View {
 
     private var cluster: some View {
         HStack(spacing: 6) {
-            stack("CPU", snapshot.cpu.map { Format.percent($0.total) })
-            stack("MEM", snapshot.memory.map { Format.percent($0.usedFraction) })
-            stack("GPU", snapshot.gpu.map { Format.percent($0.utilization) })
+            stack("CPU", snapshot.cpu.map { Format.percent($0.total) }, snapshot.cpu?.total)
+            stack("MEM", snapshot.memory.map { Format.percent($0.usedFraction) }, snapshot.memory?.usedFraction)
+            stack("GPU", snapshot.gpu.map { Format.percent($0.utilization) }, snapshot.gpu?.utilization)
             if showTemp, let t = snapshot.thermal?.cpuTempC {
                 stack("TMP", Format.temp(t))
             }
@@ -46,11 +46,23 @@ struct MenuBarLabel: View {
         .frame(height: 22)
     }
 
-    private func stack(_ title: String, _ value: String?) -> some View {
-        VStack(spacing: -1) {
-            Text(title).font(.system(size: 7, weight: .semibold))
-            Text(value ?? "–").font(.system(size: 10, weight: .bold).monospacedDigit())
+    /// Tracked label, readout, and a hairline level bar underneath, like a
+    /// bar-graph gauge on a dash.
+    private func stack(_ title: String, _ value: String?, _ fraction: Double? = nil) -> some View {
+        VStack(spacing: 0) {
+            Text(title).font(.system(size: 6.5, weight: .semibold)).tracking(0.8)
+            Text(value ?? "–").font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+            if let fraction {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().opacity(0.25)
+                        Capsule().frame(width: geo.size.width * min(max(fraction, 0), 1))
+                    }
+                }
+                .frame(height: 1.5)
+                .padding(.top, 1)
+            }
         }
-        .frame(minWidth: 26)
+        .frame(width: 28)
     }
 }
