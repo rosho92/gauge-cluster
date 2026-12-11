@@ -26,5 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Menu bar only: no Dock icon, no main window.
         NSApp.setActivationPolicy(.accessory)
+        DashboardSnapshot.runIfRequested()
     }
 }
