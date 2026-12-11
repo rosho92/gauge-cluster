@@ -3,6 +3,8 @@ import ServiceManagement
 
 struct SettingsView: View {
     @Environment(Sampler.self) private var sampler
+    @AppStorage("dashboard.layout") private var layout: DashboardLayout = .cluster
+    @AppStorage("cluster.ignitionSweep") private var ignitionSweep = true
     @AppStorage("menubar.style") private var style: MenuBarStyle = .compact
     @AppStorage("menubar.v2.showNetwork") private var showNetwork = false
     @AppStorage("menubar.v2.showTemp") private var showTemp = false
@@ -11,6 +13,16 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var sampler = sampler
         Form {
+            Section("Dashboard") {
+                Picker("Layout", selection: $layout) {
+                    Text("Instrument cluster").tag(DashboardLayout.cluster)
+                    Text("Classic cards").tag(DashboardLayout.classic)
+                }
+                .pickerStyle(.segmented)
+                if layout == .cluster {
+                    Toggle("Sweep the needles when opened", isOn: $ignitionSweep)
+                }
+            }
             Section("Menu bar") {
                 Picker("Style", selection: $style) {
                     Text("Compact").tag(MenuBarStyle.compact)
