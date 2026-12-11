@@ -3,16 +3,24 @@ import ServiceManagement
 
 struct SettingsView: View {
     @Environment(Sampler.self) private var sampler
-    @AppStorage("menubar.showNetwork") private var showNetwork = true
-    @AppStorage("menubar.showTemp") private var showTemp = true
+    @AppStorage("menubar.style") private var style: MenuBarStyle = .compact
+    @AppStorage("menubar.v2.showNetwork") private var showNetwork = false
+    @AppStorage("menubar.v2.showTemp") private var showTemp = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
         @Bindable var sampler = sampler
         Form {
             Section("Menu bar") {
-                Toggle("Show network throughput", isOn: $showNetwork)
-                Toggle("Show CPU temperature", isOn: $showTemp)
+                Picker("Style", selection: $style) {
+                    Text("Compact").tag(MenuBarStyle.compact)
+                    Text("Detailed").tag(MenuBarStyle.detailed)
+                }
+                .pickerStyle(.segmented)
+                if style == .detailed {
+                    Toggle("Show network throughput", isOn: $showNetwork)
+                    Toggle("Show CPU temperature", isOn: $showTemp)
+                }
             }
             Section("Sampling") {
                 Picker("Update every", selection: $sampler.interval) {

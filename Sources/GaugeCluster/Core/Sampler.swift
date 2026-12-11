@@ -9,9 +9,9 @@ import Observation
 @Observable
 final class Sampler {
     private(set) var latest = Snapshot()
-    private(set) var cpuHistory = RingBuffer<Double>(capacity: 120)
-    private(set) var memHistory = RingBuffer<Double>(capacity: 120)
-    private(set) var gpuHistory = RingBuffer<Double>(capacity: 120)
+    private(set) var cpuHistory = MetricHistory()
+    private(set) var memHistory = MetricHistory()
+    private(set) var gpuHistory = MetricHistory()
     private(set) var netInHistory = RingBuffer<Double>(capacity: 120)
     private(set) var netOutHistory = RingBuffer<Double>(capacity: 120)
     private(set) var diskReadHistory = RingBuffer<Double>(capacity: 120)
@@ -46,9 +46,9 @@ final class Sampler {
 
     private func ingest(_ snap: Snapshot) {
         latest = snap
-        if let c = snap.cpu { cpuHistory.append(c.total) }
-        if let m = snap.memory { memHistory.append(m.usedFraction) }
-        if let g = snap.gpu { gpuHistory.append(g.utilization) }
+        if let c = snap.cpu { cpuHistory.append(c.total, at: snap.timestamp) }
+        if let m = snap.memory { memHistory.append(m.usedFraction, at: snap.timestamp) }
+        if let g = snap.gpu { gpuHistory.append(g.utilization, at: snap.timestamp) }
         if let n = snap.network {
             netInHistory.append(n.bytesInPerSec)
             netOutHistory.append(n.bytesOutPerSec)
