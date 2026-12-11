@@ -2,41 +2,81 @@ import SwiftUI
 import AppKit
 
 enum Palette {
-    static let efficiency = Color(red: 0.36, green: 0.80, blue: 0.84)   // E-cores
-    static let performance = Color(red: 0.42, green: 0.40, blue: 0.93)  // P-cores
-    static let read = Color.blue
-    static let write = Color.red
-
-    /// Shifts toward warning colours as load rises.
-    static func load(_ f: Double, base: Color = .blue) -> Color {
-        f < 0.6 ? base : f < 0.85 ? .orange : .red
-    }
+    static let efficiency = Theme.cool        // E-cores
+    static let performance = Theme.accent     // P-cores
+    static let read = Theme.cool
+    static let write = Theme.accent
 }
 
-/// Circular gauge with the value in the middle.
-struct RingGauge: View {
+/// Tachometer: 270° sweep with minor/major ticks, a redline zone, a needle,
+/// and the readout in the lower bowl.
+struct Tachometer: View {
     let fraction: Double?
     var label: String? = nil
-    var tint: Color = .blue
-    var size: CGFloat = 64
+    var caption: String? = nil
+    var size: CGFloat = 76
+
+    private let start = 135.0, sweep = 270.0
 
     var body: some View {
+        let f = min(max(fraction ?? 0, 0), 1)
         ZStack {
-            Circle().stroke(.quaternary, lineWidth: size * 0.1)
+            Canvas { ctx, canvas in
+                let c = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
+                let r = canvas.width / 2 - 1
+                func pt(_ frac: Double, _ radius: CGFloat) -> CGPoint {
+                    let a = Angle.degrees(start + sweep * frac).radians
+                    return CGPoint(x: c.x + radius * cos(a), y: c.y + radius * sin(a))
+                }
+                func arc(_ from: Double, _ to: Double, _ radius: CGFloat) -> Path {
+                    Path { p in
+                        p.addArc(center: c, radius: radius,
+                                 startAngle: .degrees(start + sweep * from),
+                                 endAngle: .degrees(start + sweep * to), clockwise: false)
+                    }
+                }
+                // Ticks: 20 minor, 5 major; ticks in the redline zone are red.
+                for i in 0...20 {
+                    let t = Double(i) / 20
+                    let major = i % 5 == 0
+                    var tick = Path()
+                    tick.move(to: pt(t, r))
+                    tick.addLine(to: pt(t, r - (major ? 7 : 4)))
+                    let color = t >= Theme.redlineStart ? Theme.redline : (major ? Theme.inkDim : Theme.inkFaint)
+                    ctx.stroke(tick, with: .color(color), lineWidth: major ? 1.4 : 0.8)
+                }
+                // Track and redline band.
+                ctx.stroke(arc(0, 1, r - 10), with: .color(Theme.hairline), lineWidth: 3)
+                ctx.stroke(arc(Theme.redlineStart, 1, r - 10), with: .color(Theme.redline.opacity(0.35)), lineWidth: 3)
+            }
+
+            // Value sweep and needle are plain shapes so they animate smoothly.
             Circle()
-                .trim(from: 0, to: fraction ?? 0)
-                .stroke(Palette.load(fraction ?? 0, base: tint),
-                        style: StrokeStyle(lineWidth: size * 0.1, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.easeOut(duration: 0.4), value: fraction)
-            Text(label ?? fraction.map(Format.percent) ?? "–")
-                .font(.system(size: size * 0.24, weight: .semibold).monospacedDigit())
+                .trim(from: 0, to: f * sweep / 360)
+                .stroke(Theme.load(f), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(start))
+                .padding(11)
+            Capsule()
+                .fill(Theme.ink)
+                .frame(width: 1.6, height: size / 2 - 12)
+                .offset(y: -(size / 2 - 12) / 2 - 5)
+                .rotationEffect(.degrees(start + sweep * f - 270))   // 0° = pointing up
+            Circle().fill(Theme.ink).frame(width: 6, height: 6)
+
+            VStack(spacing: 0) {
+                Text(label ?? fraction.map(Format.percent) ?? "–")
+                    .font(Theme.readout(size * 0.2))
+                    .foregroundStyle(Theme.ink)
+                if let caption { Text(caption).gaugeLabel(7) }
+            }
+            .offset(y: size * 0.3)
         }
         .frame(width: size, height: size)
+        .animation(.interpolatingSpring(stiffness: 120, damping: 18), value: f)
     }
 }
 
-/// "Label ....... value" row with optional colour swatch.
+/// "LABEL ....... value" row with optional colour swatch.
 struct KV: View {
     let label: String
     let value: String
@@ -49,26 +89,27 @@ struct KV: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let swatch { RoundedRectangle(cornerRadius: 2).fill(swatch).frame(width: 9, height: 9) }
-            Text(label).foregroundStyle(.secondary)
+            if let swatch { Capsule().fill(swatch).frame(width: 2, height: 10) }
+            Text(label).gaugeLabel()
             Spacer(minLength: 8)
-            Text(value).monospacedDigit().foregroundStyle(valueColor ?? .primary).lineLimit(1)
+            Text(value)
+                .font(Theme.mono(12))
+                .foregroundStyle(valueColor ?? Theme.ink)
+                .lineLimit(1)
         }
-        .font(.callout)
     }
 }
 
-/// Centered divider title ("—— Usage history ——").
+/// Hairline rule with a tracked label.
 struct SubHeader: View {
     let title: String
     init(_ title: String) { self.title = title }
     var body: some View {
-        HStack {
-            VStack { Divider() }
-            Text(title).font(.caption).foregroundStyle(.secondary).fixedSize()
-            VStack { Divider() }
+        HStack(spacing: 8) {
+            Text(title).gaugeLabel(8, color: Theme.inkFaint).fixedSize()
+            Rectangle().fill(Theme.hairline).frame(height: 1)
         }
-        .padding(.top, 4)
+        .padding(.top, 8)
     }
 }
 
@@ -90,16 +131,17 @@ struct ModuleSection<Summary: View, Detail: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Button {
-                withAnimation(.snappy(duration: 0.2)) { expanded.toggle() }
+                withAnimation(.snappy(duration: 0.22)) { expanded.toggle() }
             } label: {
-                HStack {
-                    Text(title).font(.headline)
+                HStack(spacing: 8) {
+                    Text(title).gaugeLabel(10, color: Theme.ink)
                     Spacer()
                     Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
                         .rotationEffect(.degrees(expanded ? 90 : 0))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(expanded ? Theme.accent : Theme.inkFaint)
                 }
                 .contentShape(Rectangle())
             }
@@ -107,14 +149,15 @@ struct ModuleSection<Summary: View, Detail: View>: View {
 
             summary()
             if expanded {
-                detail().transition(.opacity.combined(with: .move(edge: .top)))
+                VStack(alignment: .leading, spacing: 6) { detail() }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 12)
     }
 }
 
-/// Two series mirrored around a center line (e.g. read up / write down).
+/// Two series mirrored around a centre line (e.g. write up / read down).
 struct MirroredSparkline: View {
     let up: [Double]
     let down: [Double]
@@ -125,34 +168,35 @@ struct MirroredSparkline: View {
         let peak = max(up.max() ?? 0, down.max() ?? 0, 1)
         VStack(spacing: 0) {
             Sparkline(values: up, maxValue: peak, tint: upColor)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
             Sparkline(values: down, maxValue: peak, tint: downColor).scaleEffect(y: -1)
         }
         .padding(4)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        .background(Theme.well, in: RoundedRectangle(cornerRadius: 4))
     }
 }
 
-/// Per-core bars, E-cores and P-cores coloured like the legend.
+/// Per-core shift-light columns: segmented bars that light from the bottom,
+/// top segment turns red at redline. E-cores cool, P-cores accent.
 struct CoreBars: View {
     let values: [Double]
     var efficiencyCount: Int = 0
+    var segments = 8
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
+        HStack(alignment: .bottom, spacing: 3) {
             ForEach(values.indices, id: \.self) { i in
-                ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 2).fill(.quaternary)
-                    GeometryReader { geo in
-                        VStack {
-                            Spacer(minLength: 0)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(i < efficiencyCount ? Palette.efficiency : Palette.performance)
-                                .frame(height: max(2, geo.size.height * values[i]))
-                        }
+                let lit = Int((values[i] * Double(segments)).rounded(.up))
+                let base = i < efficiencyCount ? Palette.efficiency : Palette.performance
+                VStack(spacing: 1.5) {
+                    ForEach((0..<segments).reversed(), id: \.self) { s in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(s < lit ? (s == segments - 1 ? Theme.redline : base) : Theme.hairline)
                     }
                 }
             }
         }
+        .animation(.easeOut(duration: 0.25), value: values)
     }
 }
 
@@ -162,18 +206,17 @@ struct ProcessTable: View {
     let value: (ProcessUsage) -> String
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 5) {
             if rows.isEmpty {
-                Text("Sampling…").font(.caption).foregroundStyle(.tertiary)
+                Text("Sampling").gaugeLabel(8, color: Theme.inkFaint)
             }
             ForEach(rows) { p in
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     AppIcon(pid: p.pid).frame(width: 14, height: 14)
-                    Text(p.name).lineLimit(1)
+                    Text(p.name).font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(1)
                     Spacer()
-                    Text(value(p)).monospacedDigit()
+                    Text(value(p)).font(Theme.mono(12)).foregroundStyle(Theme.inkDim)
                 }
-                .font(.callout)
             }
         }
     }
@@ -186,7 +229,7 @@ struct AppIcon: View {
         if let icon = NSRunningApplication(processIdentifier: pid)?.icon {
             Image(nsImage: icon).resizable()
         } else {
-            Image(systemName: "terminal").resizable().scaledToFit().foregroundStyle(.secondary)
+            Image(systemName: "terminal").resizable().scaledToFit().foregroundStyle(Theme.inkFaint)
         }
     }
 }

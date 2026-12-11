@@ -6,42 +6,68 @@ import AppKit
 /// (history, breakdowns, top processes), so nothing needs a separate popover.
 struct PopoverView: View {
     @Environment(Sampler.self) private var sampler
+    /// Measured height of the module stack. MenuBarExtra windows size to the
+    /// content's ideal size, and a bare ScrollView's ideal height is ~0, so we
+    /// size the scroll area explicitly: content height, capped to the screen.
+    @State private var contentHeight: CGFloat = 600
 
     var body: some View {
         let s = sampler.latest
         VStack(spacing: 0) {
             header
-            Divider()
+            rule
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    cpu(s); Divider()
-                    gpu(s); Divider()
-                    memory(s); Divider()
-                    disk(s); Divider()
-                    sensors(s); Divider()
+                    cpu(s); rule
+                    gpu(s); rule
+                    memory(s); rule
+                    disk(s); rule
+                    sensors(s); rule
                     network(s)
-                    if s.battery != nil { Divider(); battery(s) }
+                    if s.battery != nil { rule; battery(s) }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 16)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
-            Divider()
+            .scrollIndicators(.never)
+            .frame(height: min(contentHeight, maxScrollHeight))
+            rule
             footer
         }
         .frame(width: 340)
-        .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 900) - 40)
+        .background(Theme.panel)
+        .foregroundStyle(Theme.ink)
+        .preferredColorScheme(.dark)
+    }
+
+    /// Screen height minus room for the menu bar, header and footer.
+    private var maxScrollHeight: CGFloat {
+        (NSScreen.main?.visibleFrame.height ?? 900) - 140
     }
 
     private var header: some View {
-        HStack {
-            Text("Gauge Cluster").font(.title3.weight(.semibold))
+        HStack(spacing: 8) {
+            Capsule().fill(Theme.accent).frame(width: 3, height: 14)
+            Text("Gauge Cluster").gaugeLabel(11, color: Theme.ink)
             Spacer()
             let state = sampler.latest.thermal?.state
-            Label(thermalLabel(state), systemImage: "thermometer.medium")
-                .font(.caption)
-                .foregroundStyle(state == .critical ? .red : state == .serious ? .orange : .secondary)
+            // Warning-lamp style: dim when nominal, lit when the system is throttling.
+            HStack(spacing: 5) {
+                Circle().fill(thermalColor(state)).frame(width: 6, height: 6)
+                    .shadow(color: thermalColor(state).opacity(state == .serious || state == .critical ? 0.8 : 0), radius: 4)
+                Text(thermalLabel(state)).gaugeLabel(8)
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+    }
+
+    private func thermalColor(_ state: ProcessInfo.ThermalState?) -> Color {
+        switch state {
+        case .critical: Theme.redline
+        case .serious: Theme.caution
+        case .fair: Theme.inkDim
+        default: Theme.inkFaint
+        }
     }
 
     // MARK: CPU
@@ -49,7 +75,7 @@ struct PopoverView: View {
     private func cpu(_ s: Snapshot) -> some View {
         ModuleSection("CPU", id: "cpu") {
             HStack(spacing: 16) {
-                RingGauge(fraction: s.cpu?.total)
+                Tachometer(fraction: s.cpu?.total, caption: "load")
                 VStack(spacing: 3) {
                     KV("Usage", s.cpu.map { Format.percent($0.total) } ?? "–")
                     KV("Idle", s.cpu.map { Format.percent($0.idle) } ?? "–")
@@ -67,19 +93,19 @@ struct PopoverView: View {
                     KV("Uptime", Format.duration(c.uptime))
                 }
                 SubHeader("Usage history")
-                Sparkline(values: Array(sampler.cpuHistory)).frame(height: 60)
+                HistoryChart(values: Array(sampler.cpuHistory)).frame(height: 56)
                 SubHeader("Details")
                 VStack(spacing: 3) {
-                    KV("System", Format.percent(c.system), swatch: .red)
-                    KV("User", Format.percent(c.user), swatch: .blue)
-                    KV("Idle", Format.percent(c.idle), swatch: .gray)
+                    KV("System", Format.percent(c.system), swatch: Theme.accent)
+                    KV("User", Format.percent(c.user), swatch: Theme.cool)
+                    KV("Idle", Format.percent(c.idle), swatch: Theme.inkFaint)
                 }
                 SubHeader("Average load")
                 HStack {
                     ForEach(0..<min(3, c.loadAverage.count), id: \.self) { i in
                         VStack {
-                            Text(["1 min", "5 min", "15 min"][i]).font(.caption).foregroundStyle(.secondary)
-                            Text(String(format: "%.2f", c.loadAverage[i])).font(.title3.monospacedDigit())
+                            Text(["1 min", "5 min", "15 min"][i]).gaugeLabel(8)
+                            Text(String(format: "%.2f", c.loadAverage[i])).font(Theme.readout(17)).foregroundStyle(Theme.ink)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -96,7 +122,7 @@ struct PopoverView: View {
     private func gpu(_ s: Snapshot) -> some View {
         ModuleSection("GPU", id: "gpu") {
             HStack(spacing: 16) {
-                RingGauge(fraction: s.gpu?.utilization)
+                Tachometer(fraction: s.gpu?.utilization, caption: "util")
                 VStack(spacing: 3) {
                     KV("Usage", s.gpu.map { Format.percent($0.utilization) } ?? "–")
                     if let r = s.gpu?.rendererUtilization { KV("Renderer", Format.percent(r)) }
@@ -110,7 +136,7 @@ struct PopoverView: View {
                     if let m = g.memoryUsed { KV("Memory in use", Format.bytes(m)) }
                 }
                 SubHeader("Usage history")
-                Sparkline(values: Array(sampler.gpuHistory), tint: .teal).frame(height: 50)
+                HistoryChart(values: Array(sampler.gpuHistory)).frame(height: 48)
                 // TODO: ANE utilization and per-process GPU time (IOReport / AGXDeviceUserClient).
             }
         }
@@ -121,14 +147,14 @@ struct PopoverView: View {
     private func memory(_ s: Snapshot) -> some View {
         ModuleSection("RAM", id: "ram") {
             HStack(spacing: 16) {
-                RingGauge(fraction: s.memory?.usedFraction, tint: .purple)
+                Tachometer(fraction: s.memory?.usedFraction, caption: "used")
                 VStack(spacing: 3) {
                     if let m = s.memory {
                         KV("Used", Format.bytes(m.used))
                         KV("Free", Format.bytes(m.free))
                         KV("Swap", Format.bytes(m.swapUsed))
                         KV("Pressure", m.pressure.rawValue,
-                           valueColor: m.pressure == .normal ? nil : m.pressure == .warning ? .orange : .red)
+                           valueColor: m.pressure == .normal ? nil : m.pressure == .warning ? Theme.caution : Theme.redline)
                     }
                 }
             }
@@ -136,14 +162,14 @@ struct PopoverView: View {
             if let m = s.memory {
                 SubHeader("Breakdown")
                 VStack(spacing: 3) {
-                    KV("App", Format.bytes(m.app), swatch: .blue)
-                    KV("Wired", Format.bytes(m.wired), swatch: .orange)
-                    KV("Compressed", Format.bytes(m.compressed), swatch: .pink)
-                    KV("Free", Format.bytes(m.free), swatch: .gray)
+                    KV("App", Format.bytes(m.app), swatch: Theme.cool)
+                    KV("Wired", Format.bytes(m.wired), swatch: Theme.accent)
+                    KV("Compressed", Format.bytes(m.compressed), swatch: Theme.caution)
+                    KV("Free", Format.bytes(m.free), swatch: Theme.inkFaint)
                     KV("Total", Format.bytes(m.total))
                 }
                 SubHeader("Usage history")
-                Sparkline(values: Array(sampler.memHistory), tint: .purple).frame(height: 50)
+                HistoryChart(values: Array(sampler.memHistory)).frame(height: 48)
                 SubHeader("Top processes")
                 ProcessTable(rows: s.processes.byMemory) { Format.bytes($0.residentBytes) }
             }
@@ -155,7 +181,7 @@ struct PopoverView: View {
     private func disk(_ s: Snapshot) -> some View {
         ModuleSection("Disk", id: "disk") {
             HStack(spacing: 16) {
-                RingGauge(fraction: s.disk?.usedFraction, tint: .blue)
+                Tachometer(fraction: s.disk?.usedFraction, caption: "full")
                 VStack(spacing: 3) {
                     if let d = s.disk {
                         KV("Name", d.volumeName)
@@ -200,7 +226,7 @@ struct PopoverView: View {
                 ForEach(s.thermal?.fans ?? []) { f in KV("Fan \(f.id + 1)", "\(Int(f.rpm)) rpm") }
                 if let w = s.thermal?.systemWatts { KV("System power", String(format: "%.1f W", w)) }
                 if s.sensors.isEmpty && s.thermal?.cpuTempC == nil {
-                    Text("No SMC sensors available").font(.caption).foregroundStyle(.tertiary)
+                    Text("No SMC sensors available").gaugeLabel(8)
                 }
             }
         } detail: {
@@ -231,7 +257,7 @@ struct PopoverView: View {
                 }
                 KV("Local IP", n.localIP ?? "–")
             } else {
-                Text("Sampling…").font(.caption).foregroundStyle(.tertiary)
+                Text("Sampling").gaugeLabel(8)
             }
         } detail: {
             if let n = s.network {
@@ -251,11 +277,11 @@ struct PopoverView: View {
         ModuleSection("Battery", id: "battery") {
             if let b = s.battery {
                 HStack(spacing: 16) {
-                    RingGauge(fraction: b.level, tint: .green)
+                    Tachometer(fraction: b.level, caption: "charge")
                     VStack(spacing: 3) {
                         KV("Level", Format.percent(b.level))
                         KV("Status", b.isCharging ? "Charging" : b.isPluggedIn ? "Plugged in" : "On battery",
-                           valueColor: b.isCharging ? .green : nil)
+                           valueColor: b.isCharging ? Theme.accent : nil)
                         if let h = b.health { KV("Health", Format.percent(h)) }
                     }
                 }
@@ -277,13 +303,16 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            SettingsLink { Text("Settings…") }
+            SettingsLink { Text("Settings").gaugeLabel(8) }
             Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
+            Button { NSApp.terminate(nil) } label: { Text("Quit").gaugeLabel(8) }
         }
-        .buttonStyle(.borderless)
-        .font(.caption)
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    private var rule: some View {
+        Rectangle().fill(Theme.hairline).frame(height: 1)
     }
 
     private func thermalLabel(_ state: ProcessInfo.ThermalState?) -> String {
