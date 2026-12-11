@@ -120,7 +120,8 @@ struct PopoverView: View {
                 }
                 // TODO: per-cluster frequency via IOReport ("CPU Stats" / "CPU Core Performance States").
                 SubHeader("Top processes")
-                ProcessTable(rows: s.processes.byCPU) { String(format: "%.1f%%", $0.cpu * 100) }
+                ProcessTable(rows: s.processes.byCPU, value: { String(format: "%.1f%%", $0.cpu * 100) },
+                             highlight: { $0.cpu >= 1 ? Theme.redline : $0.cpu >= 0.5 ? Theme.caution : nil })
             }
         }
     }
@@ -137,6 +138,7 @@ struct PopoverView: View {
                     if let t = s.gpu?.tilerUtilization { KV("Tiler", Format.percent(t)) }
                 }
             }
+            TimeChart(points: sampler.gpuHistory.points(range), range: range).frame(height: 60)
         } detail: {
             if let g = s.gpu {
                 VStack(spacing: 3) {
@@ -164,6 +166,7 @@ struct PopoverView: View {
                     }
                 }
             }
+            TimeChart(points: sampler.memHistory.points(range), range: range).frame(height: 60)
         } detail: {
             if let m = s.memory {
                 SubHeader("Breakdown")
