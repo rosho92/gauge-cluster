@@ -21,8 +21,9 @@ struct ClusterDial<Readout: View>: View {
     static var sweep: Double { 240 }
 
     private var outer: CGFloat { size / 2 - 6 }        // tick ring
-    private var numeralRadius: CGFloat { outer - 21 }
+    private static let numeralSize: CGFloat = 10.5
     private var arcRadius: CGFloat { outer - 34 }      // value arc, inside the numerals
+    private var needleLength: CGFloat { arcRadius + 4 }
 
     var body: some View {
         let f = min(max(fraction, 0), 1)
@@ -38,10 +39,18 @@ struct ClusterDial<Readout: View>: View {
                 .frame(width: arcRadius * 2, height: arcRadius * 2)
             readout()
                 .offset(y: size * readoutOffset)
+            // The needle stops short of the numerals so it never covers them;
+            // a lit marker on the tick ring carries the reading out to the scale.
+            Capsule()
+                .fill(Theme.redline)
+                .frame(width: 2.5, height: 10)
+                .shadow(color: Theme.redline.opacity(0.8), radius: 3)
+                .offset(y: -(outer - 4.5))
+                .rotationEffect(.degrees(Self.start + Self.sweep * f + 90))
             Needle()
                 .fill(Theme.redline)
-                .frame(width: 5, height: outer - 4 + 12)
-                .offset(y: -(outer - 4 - 12) / 2)
+                .frame(width: 5, height: needleLength + 12)
+                .offset(y: -(needleLength - 12) / 2)
                 .shadow(color: Theme.redline.opacity(0.6), radius: 3)
                 .rotationEffect(.degrees(Self.start + Self.sweep * f + 90))
             Circle()
@@ -96,14 +105,19 @@ struct ClusterDial<Readout: View>: View {
                 ctx.stroke(arc(r, 1, outer - 12), with: .color(Theme.redline.opacity(0.55)), lineWidth: 2.5)
             }
 
-            // Numerals.
+            // Numerals. Each is pulled in just far enough to clear the tick
+            // ends: wide labels at the sides of the dial sit further in.
             for (i, label) in labels.enumerated() where !label.isEmpty {
                 let t = Double(i) / Double(majors)
                 let inRed = redline.map { t >= $0 } ?? false
+                let a = Angle.degrees(Self.start + Self.sweep * t).radians
+                let halfW = CGFloat(label.count) * Self.numeralSize * 0.31
+                let halfH = Self.numeralSize * 0.5
+                let extent = abs(cos(a)) * halfW + abs(sin(a)) * halfH
                 ctx.draw(Text(label)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: Self.numeralSize, weight: .semibold, design: .rounded))
                             .foregroundStyle(inRed ? Theme.redline : Theme.inkDim),
-                         at: pt(t, numeralRadius))
+                         at: pt(t, outer - 12.5 - extent))
             }
 
             // Track behind the value arc.

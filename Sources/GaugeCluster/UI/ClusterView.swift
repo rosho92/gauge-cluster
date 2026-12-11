@@ -34,7 +34,7 @@ struct ClusterView: View {
     /// Like a car's self-test: needles swing to full scale and settle back
     /// onto the live readings each time the panel opens.
     private func startSweep() {
-        guard ignitionSweep else { return }
+        guard ignitionSweep, !DashboardSnapshot.isRendering else { return }
         sweep = 0
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { sweep = 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { sweep = nil }
@@ -110,7 +110,7 @@ struct ClusterView: View {
         let useGB = total >= 100_000 * 1_000_000
         let tenths = Int(total / (useGB ? 100_000_000 : 100_000))
         return ClusterDial(fraction: sweep ?? n.map { Self.netFraction($0.bytesInPerSec) } ?? 0,
-                           labels: ["1K", "10K", "100K", "1M", "10M", "100M"],
+                           labels: ["", "10K", "100K", "1M", "10M", ""],   // ends left as bare ticks, clear of the readout
                            redline: nil,
                            size: dialSize,
                            readoutOffset: 0.27) {
