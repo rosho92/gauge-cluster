@@ -6,6 +6,10 @@ import AppKit
 /// (history, breakdowns, top processes), so nothing needs a separate popover.
 struct PopoverView: View {
     @Environment(Sampler.self) private var sampler
+    /// Measured height of the module stack. MenuBarExtra windows size to the
+    /// content's ideal size, and a bare ScrollView's ideal height is ~0, so we
+    /// size the scroll area explicitly: content height, capped to the screen.
+    @State private var contentHeight: CGFloat = 600
 
     var body: some View {
         let s = sampler.latest
@@ -23,8 +27,10 @@ struct PopoverView: View {
                     if s.battery != nil { rule; battery(s) }
                 }
                 .padding(.horizontal, 16)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollIndicators(.never)
+            .frame(height: min(contentHeight, maxScrollHeight))
             rule
             footer
         }
@@ -32,7 +38,11 @@ struct PopoverView: View {
         .background(Theme.panel)
         .foregroundStyle(Theme.ink)
         .preferredColorScheme(.dark)
-        .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 900) - 40)
+    }
+
+    /// Screen height minus room for the menu bar, header and footer.
+    private var maxScrollHeight: CGFloat {
+        (NSScreen.main?.visibleFrame.height ?? 900) - 140
     }
 
     private var header: some View {
