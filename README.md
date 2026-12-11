@@ -93,3 +93,7 @@ There's no download yet, so for now you build it yourself. It takes about a minu
 - Network latency and an opt-in public IP
 - SSD health
 - Alerts, like "CPU above 90% for 2 minutes"
+
+## License
+
+Gauge Cluster is free and open source under the [MIT License](LICENSE).
