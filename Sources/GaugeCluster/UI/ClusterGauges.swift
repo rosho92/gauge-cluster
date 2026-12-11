@@ -21,8 +21,27 @@ struct ClusterDial<Readout: View>: View {
     static var sweep: Double { 240 }
 
     private var outer: CGFloat { size / 2 - 6 }        // tick ring
-    private static let numeralSize: CGFloat = 10.5
-    private var arcRadius: CGFloat { outer - 34 }      // value arc, inside the numerals
+    private static var numeralSize: CGFloat { 10.5 }
+    /// Inner edge of the redline band; numerals start inside it.
+    private var numeralRing: CGFloat { outer - 14 }
+    /// Value arc: inside the deepest numeral, with a little air.
+    private var arcRadius: CGFloat {
+        let deepest = labels.indices.map { 2 * numeralExtent($0) }.max() ?? 0
+        return numeralRing - deepest - 5
+    }
+
+    /// Fraction of the scale at label index `i`.
+    private func labelFraction(_ i: Int) -> Double { Double(i) / Double(max(labels.count - 1, 1)) }
+
+    /// How far a numeral reaches along the radius: wide labels at the sides
+    /// of the dial reach further than the same label at the top.
+    private func numeralExtent(_ i: Int) -> CGFloat {
+        guard !labels[i].isEmpty else { return 0 }
+        let a = Angle.degrees(Self.start + Self.sweep * labelFraction(i)).radians
+        let halfW = CGFloat(labels[i].count) * Self.numeralSize * 0.31
+        let halfH = Self.numeralSize * 0.5
+        return abs(cos(a)) * halfW + abs(sin(a)) * halfH
+    }
     private var needleLength: CGFloat { arcRadius + 4 }
 
     var body: some View {
@@ -102,22 +121,18 @@ struct ClusterDial<Readout: View>: View {
 
             // Redline band, between the ticks and the numerals.
             if let r = redline {
-                ctx.stroke(arc(r, 1, outer - 12), with: .color(Theme.redline.opacity(0.55)), lineWidth: 2.5)
+                ctx.stroke(arc(r, 1, outer - 11.5), with: .color(Theme.redline.opacity(0.55)), lineWidth: 2)
             }
 
             // Numerals. Each is pulled in just far enough to clear the tick
             // ends: wide labels at the sides of the dial sit further in.
             for (i, label) in labels.enumerated() where !label.isEmpty {
-                let t = Double(i) / Double(majors)
+                let t = labelFraction(i)
                 let inRed = redline.map { t >= $0 } ?? false
-                let a = Angle.degrees(Self.start + Self.sweep * t).radians
-                let halfW = CGFloat(label.count) * Self.numeralSize * 0.31
-                let halfH = Self.numeralSize * 0.5
-                let extent = abs(cos(a)) * halfW + abs(sin(a)) * halfH
                 ctx.draw(Text(label)
                             .font(.system(size: Self.numeralSize, weight: .semibold, design: .rounded))
                             .foregroundStyle(inRed ? Theme.redline : Theme.inkDim),
-                         at: pt(t, outer - 12.5 - extent))
+                         at: pt(t, numeralRing - 1 - numeralExtent(i)))
             }
 
             // Track behind the value arc.
