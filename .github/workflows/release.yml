@@ -1,0 +1,60 @@
+name: Build and release
+
+# Every pull request builds the app. Pushing a tag such as v0.2 (matching
+# VERSION in build.sh) also publishes GaugeCluster.zip as a GitHub release.
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Old script on a clean Mac (temporary diagnostic)
+        continue-on-error: true
+        run: |
+          mkdir -p scripts; git fetch -q --depth 1 origin main; git show FETCH_HEAD:scripts/bundle.sh > scripts/bundle.sh
+          bash -x scripts/bundle.sh; echo "exit $?"
+          rm -rf .build build scripts
+      - name: Build
+        run: ./build.sh
+      - name: Check the zip as a user would get it
+        run: |
+          mkdir "$RUNNER_TEMP/x" && ditto -x -k GaugeCluster.zip "$RUNNER_TEMP/x"
+          APP="$RUNNER_TEMP/x/GaugeCluster.app"
+          codesign --verify --strict --verbose=2 "$APP"
+          lipo "$APP/Contents/MacOS/GaugeCluster" -verify_arch arm64 x86_64
+          # It must stay running, not crash at launch.
+          "$APP/Contents/MacOS/GaugeCluster" & PID=$!
+          sleep 10
+          kill -0 "$PID"
+          kill "$PID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GaugeCluster
+          path: GaugeCluster.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: GaugeCluster
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          grep -qx "VERSION=\"${TAG#v}\"" build.sh || { echo "Tag $TAG doesn't match VERSION in build.sh"; exit 1; }
+          gh release create "$TAG" GaugeCluster.zip --verify-tag --title "Gauge Cluster ${TAG#v}" --notes-file .github/release-notes.md
