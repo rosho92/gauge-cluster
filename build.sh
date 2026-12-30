@@ -44,5 +44,8 @@ PLIST
 # nothing for a stable signing certificate to preserve between builds.
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
-ditto -c -k --keepParent "$APP" "$ZIP"
+# Leave out extended attributes: as "._" files they break the signature when
+# the zip is opened with a tool other than Finder.
+ditto -c -k --norsrc --noextattr --noacl --keepParent "$APP" "$ZIP"
+if unzip -l "$ZIP" | grep '/\._' >/dev/null; then echo "Stray ._ files in $ZIP"; exit 1; fi
 echo "Built $(pwd)/$APP and $ZIP  (open it with: open $APP)"
