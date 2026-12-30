@@ -103,7 +103,7 @@ struct ClusterView: View {
     private func dialReadout(_ title: String, _ value: Double?) -> some View {
         VStack(spacing: 1) {
             Text(value.map(Format.percent) ?? "–")
-                .font(Theme.readout(24))
+                .font(Theme.readout(22))
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.numericText())
             Text(title)
@@ -118,8 +118,8 @@ struct ClusterView: View {
     @ViewBuilder private func cpuLegend(_ c: CPUStats?) -> some View {
         VStack(spacing: 3) {
             if let c, let e = c.efficiency, let p = c.performance {
-                legendRow("Performance cores", Format.percent(p), swatch: Palette.performance)
-                legendRow("Efficiency cores", Format.percent(e), swatch: Palette.efficiency)
+                legendRow("Performance", Format.percent(p), swatch: Palette.performance)
+                legendRow("Efficiency", Format.percent(e), swatch: Palette.efficiency)
             } else {
                 // Intel: one kind of core, so split by who is using it.
                 legendRow("User", c.map { Format.percent($0.user) } ?? "–")
@@ -138,7 +138,7 @@ struct ClusterView: View {
     private func legendRow(_ label: String, _ value: String, swatch: Color? = nil) -> some View {
         HStack(spacing: 5) {
             if let swatch { Circle().fill(swatch).frame(width: 6, height: 6) }
-            Text(label).font(Theme.label(10)).foregroundStyle(Theme.inkDim)
+            Text(label).font(Theme.label(10)).foregroundStyle(Theme.inkDim).lineLimit(1)
             Spacer(minLength: 4)
             Text(value).font(Theme.mono(10.5).weight(.semibold)).foregroundStyle(Theme.ink)
         }
