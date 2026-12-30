@@ -92,7 +92,11 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            Text("Gauge Cluster").gaugeLabel(12, color: Theme.inkFaint)
+            if let version = UpdateChecker.shared.availableVersion {
+                UpdateButton(version: version).buttonStyle(OutlineButtonStyle())
+            } else {
+                Text("Gauge Cluster").gaugeLabel(12, color: Theme.inkFaint)
+            }
             Spacer()
             Button { NSApp.terminate(nil) } label: { Text("Quit").gaugeLabel(12) }
                 .buttonStyle(.plain)
@@ -111,6 +115,25 @@ struct PopoverView: View {
         case .serious: "Serious"
         case .critical: "Critical"
         default: "—"
+        }
+    }
+}
+
+/// Installs the update in place. If that fails, becomes a link to the download.
+struct UpdateButton: View {
+    let version: String
+    private let updates = UpdateChecker.shared
+
+    var body: some View {
+        if let error = updates.installError {
+            Button("Download \(version)") { NSWorkspace.shared.open(UpdateChecker.releasePage) }
+                .help("Couldn't update: \(error)")
+        } else {
+            Button(updates.isInstalling ? "Updating…" : "Update to \(version)") {
+                Task { await updates.install() }
+            }
+            .disabled(updates.isInstalling)
+            .help("Downloads the new version from GitHub, then reopens Gauge Cluster.")
         }
     }
 }

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><img src="docs/get.svg" alt="Get Gauge Cluster" height="48"></a>
+  <a href="https://github.com/rosho92/gauge-cluster/releases/latest"><img src="docs/download.svg" alt="Download Gauge Cluster" height="48"></a>
 </p>
 
 <p align="center">
@@ -58,33 +58,41 @@ Readings are taken in the background so the menu bar never stutters. The full se
 
 ## Your data stays on your Mac
 
-Gauge Cluster runs entirely on your Mac and never sends your data anywhere. It has no account, ads, tracking or update checks, and its code makes no internet connections at all. It doesn't need administrator rights or a helper running in the background.
+Gauge Cluster runs entirely on your Mac and never sends your data anywhere. It has no account, ads or tracking. The only internet connection it makes is an update check: at launch and once a day, it asks GitHub for the latest version number, and it downloads an update only when you click **Update**. You can turn the check off in Settings. It doesn't need administrator rights or a helper running in the background.
 
 You don't have to take that on trust: all the code is [here to read](Sources/GaugeCluster).
 
 ## Install
 
-There's no download yet, so for now you build it yourself. It takes about a minute, and you don't need full Xcode.
+You need macOS 14 (Sonoma) or later, on Apple silicon or Intel. You don't need Terminal.
 
-1. Install Apple's Command Line Tools if you don't have them: `xcode-select --install`
-2. Build the app:
+1. Download **GaugeCluster.zip** from the [latest release](https://github.com/rosho92/gauge-cluster/releases/latest) and double-click it to unpack it.
+2. Drag **GaugeCluster** into your **Applications** folder.
+3. Open GaugeCluster. macOS will block it the first time, because Gauge Cluster is free and isn't notarized by Apple. Close that message.
+4. Go to **System Settings > Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about GaugeCluster. Confirm, and enter your password if asked. The button is only there for about an hour after you try to open the app, so if it's missing, open GaugeCluster again first.
+5. To start it automatically, open the panel, click the gear, and turn on **Launch at login**.
 
-   ```bash
-   git clone https://github.com/rosho92/gauge-cluster.git
-   cd gauge-cluster
-   scripts/bundle.sh
-   open build/GaugeCluster.app
-   ```
+**Updates:** when a new version is out, an **Update** button appears at the bottom of the panel. Click it and Gauge Cluster downloads the new version from GitHub, replaces itself and reopens. If it can't, the button takes you to the download instead.
 
-3. Drag **build/GaugeCluster.app** into your **Applications** folder to keep it.
-4. To start it automatically, open the panel, click the gear, and turn on **Launch at login**.
+Only override this warning for apps you trust. If you'd rather not, you can read the code here and [build it yourself](#build-from-source).
 
 **Can't find it?** Gauge Cluster has no Dock icon. Look for the small gauge and CPU percentage in the menu bar. On a MacBook with a notch, a crowded menu bar can hide it.
 
 **Prefer more numbers in the menu bar?** In Settings, switch the menu bar style from **Compact** to **Detailed** for CPU, memory and GPU side by side, plus optional temperature and network speeds.
 
+## Build from source
+
+You need Apple's Command Line Tools (`xcode-select --install`). Full Xcode isn't required.
+
+```bash
+git clone https://github.com/rosho92/gauge-cluster.git
+cd gauge-cluster
+bash build.sh
+open GaugeCluster.app
+```
+
 > [!NOTE]
-> If `swift build` fails with a SwiftUI macro error on a new macOS beta SDK, use `scripts/bundle.sh`, which picks an SDK that works with the Command Line Tools.
+> If plain `swift build` fails with a SwiftUI macro error on a new macOS beta SDK, use `build.sh`, which picks an SDK that works with the Command Line Tools.
 
 ## What's next
 
