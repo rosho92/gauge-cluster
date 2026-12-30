@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// One value arc on a dial.
+struct DialArc {
+    let fraction: Double
+    let color: Color
+}
+
 /// Big analog dial for the cluster layout: printed face, ticks and numerals,
 /// a redline band, a value arc and a sprung needle, with a digital readout in
 /// the lower bowl. The sweep is 240° so the readout sits clear of the
@@ -7,9 +13,12 @@ import SwiftUI
 struct ClusterDial<Readout: View>: View {
     /// Needle position, 0...1.
     let fraction: Double
+    /// Separate value arcs, outermost first, when the needle's reading splits
+    /// into parts (E- and P-cores). Empty = one arc that follows the needle.
+    var arcs: [DialArc] = []
     /// Numerals at each major tick, first to last.
     let labels: [String]
-    var minorPerMajor = 5
+    var minorPerMajor = 4
     /// Where the redline band starts (0...1), or nil for none.
     var redline: Double? = Theme.redlineStart
     var size: CGFloat = 168
@@ -42,6 +51,8 @@ struct ClusterDial<Readout: View>: View {
         let halfH = Self.numeralSize * 0.5
         return abs(cos(a)) * halfW + abs(sin(a)) * halfH
     }
+    /// Radius of the `i`th value arc, counting inwards.
+    private func radius(_ i: Int) -> CGFloat { arcRadius - CGFloat(i) * 5.5 }
     private var needleLength: CGFloat { arcRadius + 4 }
 
     var body: some View {
@@ -49,13 +60,15 @@ struct ClusterDial<Readout: View>: View {
         let hot = redline.map { f >= $0 } ?? false
         ZStack {
             face
-            // Value arc: animatable trim on a circle, rotated to the scale start.
-            Circle()
-                .trim(from: 0, to: f * Self.sweep / 360)
-                .stroke(hot ? AnyShapeStyle(Theme.redline) : AnyShapeStyle(Theme.accentGradient),
-                        style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .rotationEffect(.degrees(Self.start))
-                .frame(width: arcRadius * 2, height: arcRadius * 2)
+            if arcs.isEmpty {
+                valueArc(f, radius: arcRadius,
+                         style: hot ? AnyShapeStyle(Theme.redline) : AnyShapeStyle(Theme.accentGradient))
+            } else {
+                ForEach(arcs.indices, id: \.self) { i in
+                    valueArc(min(max(arcs[i].fraction, 0), 1), radius: radius(i),
+                             style: AnyShapeStyle(arcs[i].color))
+                }
+            }
             readout()
                 .offset(y: size * readoutOffset)
             // The needle stops short of the numerals so it never covers them;
@@ -79,6 +92,16 @@ struct ClusterDial<Readout: View>: View {
         }
         .frame(width: size, height: size)
         .animation(.interpolatingSpring(stiffness: 90, damping: 14), value: f)
+    }
+
+    /// Animatable trim on a circle, rotated to the scale start.
+    private func valueArc(_ f: Double, radius: CGFloat, style: AnyShapeStyle) -> some View {
+        Circle()
+            .trim(from: 0, to: f * Self.sweep / 360)
+            .stroke(style, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            .rotationEffect(.degrees(Self.start))
+            .frame(width: radius * 2, height: radius * 2)
+            .animation(.interpolatingSpring(stiffness: 90, damping: 14), value: f)
     }
 
     /// Everything that doesn't move, drawn once per update.
@@ -135,10 +158,12 @@ struct ClusterDial<Readout: View>: View {
                          at: pt(t, numeralRing - 1 - numeralExtent(i)))
             }
 
-            // Track behind the value arc.
-            ctx.stroke(arc(0, 1, arcRadius), with: .color(Theme.hairline), lineWidth: 3)
-            if let r = redline {
-                ctx.stroke(arc(r, 1, arcRadius), with: .color(Theme.redline.opacity(0.18)), lineWidth: 3)
+            // Tracks behind the value arcs.
+            for i in 0..<max(arcs.count, 1) {
+                ctx.stroke(arc(0, 1, radius(i)), with: .color(Theme.hairline), lineWidth: 3)
+                if let r = redline {
+                    ctx.stroke(arc(r, 1, radius(i)), with: .color(Theme.redline.opacity(0.18)), lineWidth: 3)
+                }
             }
         }
     }
@@ -157,43 +182,6 @@ private struct Needle: Shape {
             p.addLine(to: CGPoint(x: r.midX - r.width / 2, y: pivotY))
             p.closeSubpath()
         }
-    }
-}
-
-/// Mechanical odometer: dark drums with the last digit inverted, like the
-/// tenths wheel on a car.
-struct Odometer: View {
-    /// Value in tenths of the unit, e.g. 482137 → 48213.7.
-    let tenths: Int
-    let unit: String
-    var digits = 6
-
-    var body: some View {
-        let s = String(String(max(tenths, 0) % Int(pow(10, Double(digits)))).suffix(digits))
-        let padded = String(repeating: "0", count: max(0, digits - s.count)) + s
-        HStack(spacing: 4) {
-            HStack(spacing: 1) {
-                ForEach(Array(padded.enumerated()), id: \.offset) { i, ch in
-                    let last = i == digits - 1
-                    Text(String(ch))
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(last ? Color.black.opacity(0.85) : Color.white.opacity(0.9))
-                        .frame(width: 9, height: 14)
-                        .background(
-                            LinearGradient(colors: last
-                                           ? [Color(white: 0.86), .white, Color(white: 0.86)]
-                                           : [Color(white: 0.06), Color(white: 0.16), Color(white: 0.06)],
-                                           startPoint: .top, endPoint: .bottom),
-                            in: RoundedRectangle(cornerRadius: 1.5))
-                        .contentTransition(.numericText())
-                }
-            }
-            .padding(2)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: 3))
-            .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.white.opacity(0.1), lineWidth: 1))
-            Text(unit).font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.inkFaint)
-        }
-        .animation(.easeOut(duration: 0.3), value: tenths)
     }
 }
 
@@ -237,7 +225,7 @@ struct SegmentGauge: View {
     }
 }
 
-/// Thin labelled meter for the centre screen (GPU, RAM).
+/// Thin labelled meter for the centre screen (RAM).
 struct MeterRow: View {
     let title: String
     let value: String

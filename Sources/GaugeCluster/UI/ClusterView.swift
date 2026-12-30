@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Instrument-panel layout: a hooded binnacle with a CPU tachometer and a
-/// network speedometer either side of a small centre screen, a row of
-/// warning lamps, and a tabbed "trip computer" below that holds each
+/// Instrument-panel layout: a hooded binnacle with CPU and GPU
+/// dials on the same 0–100% scale either side of a small centre screen, a
+/// row of warning lamps, and a tabbed "trip computer" below that holds each
 /// module's full detail.
 struct ClusterView: View {
     @Environment(Sampler.self) private var sampler
@@ -45,14 +45,14 @@ struct ClusterView: View {
     private func binnacle(_ s: Snapshot) -> some View {
         VStack(spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
-                tach(s)
+                cpuDial(s)
                 centreScreen(s)
-                speedo(s)
+                gpuDial(s)
             }
-            HStack(spacing: 8) {
-                dialCaption("CPU  ·  % ×10").frame(width: dialSize)
+            HStack(alignment: .top, spacing: 8) {
+                cpuLegend(s.cpu).frame(width: dialSize)
                 Spacer().frame(width: 124)
-                dialCaption("NETWORK  ·  DOWN").frame(width: dialSize)
+                gpuLegend(s.gpu).frame(width: dialSize)
             }
             telltales(s)
                 .padding(.top, 4)
@@ -73,55 +73,76 @@ struct ClusterView: View {
         )
     }
 
-    private func dialCaption(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 8.5, weight: .bold))
-            .tracking(1.4)
-            .foregroundStyle(Theme.inkFaint)
+    /// Both dials read the same way: percent of full load.
+    private static let percentScale = ["0", "20", "40", "60", "80", "100"]
+
+    private func cpuDial(_ s: Snapshot) -> some View {
+        // The needle is the whole CPU. On Apple silicon the two arcs split it
+        // into core types, in the same colors as the CPU tab's core bars.
+        var arcs: [DialArc] = []
+        if let e = s.cpu?.efficiency, let p = s.cpu?.performance {
+            arcs = [DialArc(fraction: sweep ?? p, color: Palette.performance),
+                    DialArc(fraction: sweep ?? e, color: Palette.efficiency)]
+        }
+        return ClusterDial(fraction: sweep ?? s.cpu?.total ?? 0,
+                           arcs: arcs,
+                           labels: Self.percentScale,
+                           size: dialSize) {
+            dialReadout("CPU", s.cpu?.total)
+        }
     }
 
-    private func tach(_ s: Snapshot) -> some View {
-        ClusterDial(fraction: sweep ?? s.cpu?.total ?? 0,
-                    labels: (0...10).map(String.init),
+    private func gpuDial(_ s: Snapshot) -> some View {
+        ClusterDial(fraction: sweep ?? s.gpu?.utilization ?? 0,
+                    labels: Self.percentScale,
                     size: dialSize) {
-            VStack(spacing: 1) {
-                Text(s.cpu.map { Format.percent($0.total) } ?? "–")
-                    .font(Theme.readout(24))
-                    .foregroundStyle(Theme.ink)
-                    .contentTransition(.numericText())
-                if let c = s.cpu, let e = c.efficiency, let p = c.performance {
-                    Text("E \(Format.percent(e))  ·  P \(Format.percent(p))")
-                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(Theme.inkDim)
-                }
+            dialReadout("GPU", s.gpu?.utilization)
+        }
+    }
+
+    private func dialReadout(_ title: String, _ value: Double?) -> some View {
+        VStack(spacing: 1) {
+            Text(value.map(Format.percent) ?? "–")
+                .font(Theme.readout(22))
+                .foregroundStyle(Theme.ink)
+                .contentTransition(.numericText())
+            Text(title)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(1.4)
+                .foregroundStyle(Theme.inkDim)
+        }
+    }
+
+    // MARK: Dial legends
+
+    @ViewBuilder private func cpuLegend(_ c: CPUStats?) -> some View {
+        VStack(spacing: 3) {
+            if let c, let e = c.efficiency, let p = c.performance {
+                legendRow("Performance", Format.percent(p), swatch: Palette.performance)
+                legendRow("Efficiency", Format.percent(e), swatch: Palette.efficiency)
+            } else {
+                // Intel: one kind of core, so split by who is using it.
+                legendRow("User", c.map { Format.percent($0.user) } ?? "–")
+                legendRow("System", c.map { Format.percent($0.system) } ?? "–")
             }
         }
     }
 
-    /// Log scale from 1 KB/s to 100 MB/s.
-    private static func netFraction(_ bytesPerSec: Double) -> Double {
-        min(max((log10(max(bytesPerSec, 1_000)) - 3) / 5, 0), 1)
+    private func gpuLegend(_ g: GPUStats?) -> some View {
+        VStack(spacing: 3) {
+            legendRow("Renderer", g?.rendererUtilization.map(Format.percent) ?? "–")
+            legendRow("Memory in use", g?.memoryUsed.map(Format.bytes) ?? "–")
+        }
     }
 
-    private func speedo(_ s: Snapshot) -> some View {
-        let n = s.network
-        // Odometer: data received since the interface came up, in tenths.
-        let total = Double(n?.totalIn ?? 0)
-        let useGB = total >= 100_000 * 1_000_000
-        let tenths = Int(total / (useGB ? 100_000_000 : 100_000))
-        return ClusterDial(fraction: sweep ?? n.map { Self.netFraction($0.bytesInPerSec) } ?? 0,
-                           labels: ["", "10K", "100K", "1M", "10M", ""],   // ends left as bare ticks, clear of the readout
-                           redline: nil,
-                           size: dialSize,
-                           readoutOffset: 0.27) {
-            VStack(spacing: 5) {
-                Text(n.map { "\(Format.rate($0.bytesInPerSec))B/s" } ?? "–")
-                    .font(Theme.readout(15))
-                    .foregroundStyle(Theme.ink)
-                Odometer(tenths: tenths, unit: useGB ? "GB" : "MB")
-                    .help("Received since the network came up")
-            }
+    private func legendRow(_ label: String, _ value: String, swatch: Color? = nil) -> some View {
+        HStack(spacing: 5) {
+            if let swatch { Circle().fill(swatch).frame(width: 6, height: 6) }
+            Text(label).font(Theme.label(10)).foregroundStyle(Theme.inkDim).lineLimit(1)
+            Spacer(minLength: 4)
+            Text(value).font(Theme.mono(10.5).weight(.semibold)).foregroundStyle(Theme.ink)
         }
+        .padding(.horizontal, 14)
     }
 
     // MARK: Centre screen
@@ -130,9 +151,6 @@ struct ClusterView: View {
         VStack(alignment: .leading, spacing: 8) {
             thermalGear(s.thermal?.state)
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            MeterRow(title: "GPU",
-                     value: s.gpu.map { Format.percent($0.utilization) } ?? "–",
-                     fraction: sweep ?? s.gpu?.utilization)
             MeterRow(title: "RAM",
                      value: s.memory.map { Format.bytes($0.used) } ?? "–",
                      fraction: sweep ?? s.memory?.usedFraction,
@@ -145,11 +163,34 @@ struct ClusterView: View {
                 SegmentGauge(title: "FUEL", value: Format.percent(b.level),
                              fraction: sweep ?? b.level, low: "E", high: "F", warnHigh: false)
             }
+            networkRow(s.network)
         }
         .padding(10)
         .frame(width: 124)
         .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.07), lineWidth: 1))
+    }
+
+    private func networkRow(_ n: NetworkStats?) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("NETWORK").font(.system(size: 8.5, weight: .bold)).tracking(1.2).foregroundStyle(Theme.inkDim)
+            HStack(spacing: 0) {
+                rate("arrow.down", n?.bytesInPerSec, Palette.read)
+                Spacer(minLength: 4)
+                rate("arrow.up", n?.bytesOutPerSec, Palette.write)
+            }
+        }
+        .help("Download and upload, per second")
+    }
+
+    private func rate(_ symbol: String, _ bytesPerSec: Double?, _ color: Color) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(color)
+            Text(bytesPerSec.map(Format.rate) ?? "–")
+                .font(Theme.mono(10.5).weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+        }
     }
 
     /// The thermal state shown like a gear indicator: N when nominal, then
