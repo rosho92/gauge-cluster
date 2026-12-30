@@ -80,7 +80,7 @@ final class UpdateChecker {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let tag = try JSONDecoder().decode(Release.self, from: data).tag_name
         // Releases are tagged v1.2 or v1.2.3; the version goes into a URL.
-        guard tag.wholeMatch(of: /v[0-9]+(\.[0-9]+)*/) != nil else { throw URLError(.cannotParseResponse) }
+        guard tag.wholeMatch(of: #/v[0-9]+(\.[0-9]+)*/#) != nil else { throw URLError(.cannotParseResponse) }
         return String(tag.dropFirst())
     }
 
