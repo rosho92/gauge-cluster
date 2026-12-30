@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Asks GitHub once a day whether a newer release exists. It only tells you:
-/// nothing is downloaded or installed until you click through to the release.
+/// Asks GitHub at launch and once a day whether a newer release exists.
+/// Nothing is downloaded or installed until you click Update.
 @MainActor
 @Observable
 final class UpdateChecker {
@@ -12,7 +12,7 @@ final class UpdateChecker {
     }
 
     static let shared = UpdateChecker()
-    static let repo = "rosho92/gauge-cluster"
+    nonisolated static let repo = "rosho92/gauge-cluster"
     static let releasePage = URL(string: "https://github.com/\(repo)/releases/latest")!
     /// UserDefaults key for the Settings toggle. On unless switched off.
     static let enabledKey = "updates.autoCheck"
@@ -20,6 +20,8 @@ final class UpdateChecker {
     private static let day: TimeInterval = 24 * 60 * 60
 
     private(set) var status: Status = .idle
+    private(set) var isInstalling = false
+    private(set) var installError: String?
     private var loop: Task<Void, Never>?
 
     /// nil when run outside the app bundle, such as with `swift run`.
@@ -77,7 +79,9 @@ final class UpdateChecker {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let tag = try JSONDecoder().decode(Release.self, from: data).tag_name
-        return tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        // Releases are tagged v1.2 or v1.2.3; the version goes into a URL.
+        guard tag.wholeMatch(of: /v[0-9]+(\.[0-9]+)*/) != nil else { throw URLError(.cannotParseResponse) }
+        return String(tag.dropFirst())
     }
 
     /// Compares number by number, so 0.10 is newer than 0.9 and 1.0 equals 1.0.0.
@@ -91,23 +95,57 @@ final class UpdateChecker {
         return false
     }
 
-    /// `GaugeCluster --check-update [version]` prints the result and quits.
-    /// Pass a version to pretend to be that one.
+    /// Installs the available update and relaunches. On failure the message
+    /// stays in `installError` and the UI offers the download page instead.
+    func install() async {
+        guard let version = availableVersion, !isInstalling else { return }
+        isInstalling = true
+        installError = nil
+        do {
+            try await UpdateInstaller.install(version: version, from: Self.downloadURL(version))
+            try UpdateInstaller.relaunch()
+        } catch {
+            installError = error.localizedDescription
+            isInstalling = false
+        }
+    }
+
+    nonisolated private static func downloadURL(_ version: String) -> URL {
+        URL(string: "https://github.com/\(repo)/releases/download/v\(version)/GaugeCluster.zip")!
+    }
+
+    /// Command line helpers, used by scripts/test-update.sh:
+    /// `--check-update [version]` prints the result, optionally pretending to
+    /// be another version. `--install-update` installs the latest release.
     static func runIfRequested() -> Bool {
         let args = CommandLine.arguments
-        guard let i = args.firstIndex(of: "--check-update") else { return false }
-        let current = i + 1 < args.count ? args[i + 1] : (currentVersion ?? "0")
-        Task {
-            do {
-                let latest = try await latestVersion()
-                print(isNewer(latest, than: current) ? "update available: \(current) -> \(latest)"
-                                                     : "up to date: \(current) (latest \(latest))")
-                exit(0)
-            } catch {
-                print("check failed: \(error.localizedDescription)")
-                exit(1)
+        if let i = args.firstIndex(of: "--check-update") {
+            let current = i + 1 < args.count ? args[i + 1] : (currentVersion ?? "0")
+            Task {
+                do {
+                    let latest = try await latestVersion()
+                    print(isNewer(latest, than: current) ? "update available: \(current) -> \(latest)"
+                                                         : "up to date: \(current) (latest \(latest))")
+                    exit(0)
+                } catch {
+                    print("check failed: \(error.localizedDescription)")
+                    exit(1)
+                }
             }
+            return true
         }
-        return true
+        if args.contains("--install-update") {
+            Task {
+                await shared.check()
+                await shared.install()
+                // A successful install quits through relaunch().
+                if !shared.isInstalling {
+                    print("not updated: \(shared.installError ?? "no newer version found")")
+                    exit(1)
+                }
+            }
+            return true
+        }
+        return false
     }
 }

@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 import ServiceManagement
 
 struct SettingsView: View {
@@ -16,6 +15,7 @@ struct SettingsView: View {
 
     private var updateStatus: String {
         let current = "Version \(UpdateChecker.currentVersion ?? "unknown")"
+        if let error = updates.installError { return "Couldn't update: \(error)" }
         return switch updates.status {
         case .idle: current
         case .checking: "Checking…"
@@ -64,8 +64,8 @@ struct SettingsView: View {
                 HStack {
                     Text(updateStatus).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    if updates.availableVersion != nil {
-                        Button("Download") { NSWorkspace.shared.open(UpdateChecker.releasePage) }
+                    if let version = updates.availableVersion {
+                        UpdateButton(version: version)
                     } else {
                         Button("Check now") { Task { await updates.check() } }
                             .disabled(updates.status == .checking)

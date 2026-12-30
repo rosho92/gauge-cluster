@@ -15,18 +15,6 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: Old script on a clean Mac (temporary diagnostic)
-        continue-on-error: true
-        run: |
-          mkdir -p scripts; git fetch -q --depth 1 origin main; git show FETCH_HEAD:scripts/bundle.sh > scripts/bundle.sh
-          bash -x scripts/bundle.sh; echo "exit $?"
-          rm -rf .build build scripts
-      - name: Update check against a repo that has releases (temporary diagnostic)
-        run: |
-          cp -R . "$RUNNER_TEMP/diag" && cd "$RUNNER_TEMP/diag"
-          sed -i '' 's#rosho92/gauge-cluster"#rosho92/Sweeply"#' Sources/GaugeCluster/Core/UpdateChecker.swift
-          swift build
-          for v in 0.1 0.3 0.10; do .build/debug/GaugeCluster --check-update $v || true; done
       - name: Build
         run: ./build.sh
       - name: Check the zip as a user would get it
@@ -40,6 +28,8 @@ jobs:
           sleep 10
           kill -0 "$PID"
           kill "$PID"
+      - name: Test the in-app updater
+        run: ./scripts/test-update.sh
       - uses: actions/upload-artifact@v4
         with:
           name: GaugeCluster
