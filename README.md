@@ -17,7 +17,17 @@
 
 ## One panel, every gauge
 
-Click the tiny gauge in your menu bar and everything is on one panel: CPU, GPU, memory, disk, sensors, network and battery. Each card shows the essentials at a glance. Click its title to open the full detail in place, with no extra windows.
+Click the tiny gauge in your menu bar and everything is on one panel: CPU, GPU, memory, disk, sensors, network and battery.
+
+It's laid out like a car's instrument cluster:
+
+- **CPU on the left, GPU on the right.** Both dials read 0 to 100% of full load, and the red zone starts at 85%.
+- **Performance and efficiency cores** each get their own colored arc on the CPU dial, with their percentages written underneath. On Intel Macs, you see user and system load instead.
+- **The center screen** shows the thermal state, memory, CPU temperature, battery, and live download and upload speeds.
+- **Warning lamps** light up for things like throttling, memory pressure, a nearly full disk or a low battery.
+- **Tabs below the dials** open the full detail for each part of your Mac, with no extra windows.
+
+Prefer a plain list? In Settings, switch the layout to **Classic cards**. Click a card's title to open its full detail in place.
 
 <table>
 <tr>
@@ -25,14 +35,14 @@ Click the tiny gauge in your menu bar and everything is on one panel: CPU, GPU, 
 
 ## CPU, GPU and memory over time
 
-Live graphs for CPU, GPU and memory, over the last **5 minutes** or the last **hour**. A dashed redline marks when things get hot. Below them, each core lights up like a shift light, with efficiency and performance cores in their own colors.
+Live graphs for CPU, GPU and memory, over the last **5 minutes** or the last **hour**. A dashed redline marks when things get hot. The CPU view also has a bar for every core, with efficiency and performance cores in their own colors.
 
 </td>
 <td width="50%" valign="top">
 
 ## Who's using it
 
-Every module has its own **top processes** list: the busiest apps by CPU, by memory, and by disk reads and writes, with their app icons.
+CPU, memory and disk each have a **top processes** list: the busiest apps by CPU, by memory, and by disk reads and writes, with their app icons.
 
 </td>
 </tr>
@@ -72,9 +82,9 @@ You need macOS 14 (Sonoma) or later, on Apple silicon or Intel. You don't need T
 4. Go to **System Settings > Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about GaugeCluster. Confirm, and enter your password if asked. The button is only there for about an hour after you try to open the app, so if it's missing, open GaugeCluster again first.
 5. To start it automatically, open the panel, click the gear, and turn on **Launch at login**.
 
-**Updates:** when a new version is out, an **Update** button appears at the bottom of the panel. Click it and Gauge Cluster downloads the new version from GitHub, replaces itself and reopens. If it can't, the button takes you to the download instead.
-
 Only override this warning for apps you trust. If you'd rather not, you can read the code here and [build it yourself](#build-from-source).
+
+**Updates:** when a new version is out, an **Update** button appears at the bottom of the panel. Click it and Gauge Cluster downloads the new version from GitHub, replaces itself and reopens. If it can't, the button takes you to the download instead.
 
 **Can't find it?** Gauge Cluster has no Dock icon. Look for the small gauge and CPU percentage in the menu bar. On a MacBook with a notch, a crowded menu bar can hide it.
 
