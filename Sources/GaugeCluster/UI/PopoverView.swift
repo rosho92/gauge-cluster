@@ -92,7 +92,13 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            Text("Gauge Cluster").gaugeLabel(12, color: Theme.inkFaint)
+            if let version = UpdateChecker.shared.availableVersion {
+                Button("Get version \(version)") { NSWorkspace.shared.open(UpdateChecker.releasePage) }
+                    .buttonStyle(OutlineButtonStyle())
+                    .help("A newer Gauge Cluster is out. Opens the download page.")
+            } else {
+                Text("Gauge Cluster").gaugeLabel(12, color: Theme.inkFaint)
+            }
             Spacer()
             Button { NSApp.terminate(nil) } label: { Text("Quit").gaugeLabel(12) }
                 .buttonStyle(.plain)

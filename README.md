@@ -58,7 +58,7 @@ Readings are taken in the background so the menu bar never stutters. The full se
 
 ## Your data stays on your Mac
 
-Gauge Cluster runs entirely on your Mac and never sends your data anywhere. It has no account, ads, tracking or update checks, and its code makes no internet connections at all. It doesn't need administrator rights or a helper running in the background.
+Gauge Cluster runs entirely on your Mac and never sends your data anywhere. It has no account, ads or tracking. The only internet connection it makes is an update check: at launch and once a day, it asks GitHub for the latest version number. You can turn that off in Settings. It doesn't need administrator rights or a helper running in the background.
 
 You don't have to take that on trust: all the code is [here to read](Sources/GaugeCluster).
 
@@ -72,7 +72,9 @@ You need macOS 14 (Sonoma) or later, on Apple silicon or Intel. You don't need T
 4. Go to **System Settings > Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about GaugeCluster. Confirm, and enter your password if asked. The button is only there for about an hour after you try to open the app, so if it's missing, open GaugeCluster again first.
 5. To start it automatically, open the panel, click the gear, and turn on **Launch at login**.
 
-You only do this once per download. On macOS 14, you can also Control-click GaugeCluster and choose **Open** in place of step 4.
+**Updates:** when a new version is out, a **Get version** button appears at the bottom of the panel and takes you to the download. Quit Gauge Cluster, then replace the copy in Applications.
+
+You repeat step 4 for each new version, because the app isn't notarized. On macOS 14, you can also Control-click GaugeCluster and choose **Open** in place of step 4.
 
 Only override this warning for apps you trust. If you'd rather not, you can read the code here and [build it yourself](#build-from-source).
 
